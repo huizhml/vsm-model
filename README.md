@@ -11,7 +11,7 @@ with three predictive quantiles, plus a land-cover class.
 ## Install
 
 ```bash
-pip install "git+https://github.com/huizhml/vsm-model@v1.0.0"
+pip install "git+https://github.com/huizhml/vsm-model@v1.1.0"
 ```
 
 ## Use
@@ -23,6 +23,10 @@ model = vsm_model.load("HuiZ/vsm", device="cuda")   # downloads the weights and 
 out = model.predict(s2, x, y, crs="EPSG:32632", variables=["RH25_Q1", "RH98_Q1"])
 out["rh"]          # float32 (n_images, 2, h, w), metres
 out["land_cover"]  # int8 (n_images, h, w)
+
+# one map from several images of the same area: mask clouds, snow, water and built-up, then
+# take the per-pixel median (scl: (n_images, h, w) Sentinel-2 scene classification)
+rh = model.composite(out["rh"], out["land_cover"], scl)   # float32 (2, h, w), NaN where masked
 ```
 
 - `s2`: `(n_images, 12, h, w)` or `(12, h, w)` Sentinel-2 L2A digital numbers at 10 m. The model
@@ -33,14 +37,19 @@ out["land_cover"]  # int8 (n_images, h, w)
 
 `predict()` normalises the images, adds the latitude / longitude channels and runs the image in
 tiles. The band mean / std, the location encoding and the tile size are read from `config.json`
-next to the weights. Clouds, water and nodata pixels get a prediction like any other pixel, so
-mask them yourself; images of different dates are predicted one by one.
+next to the weights. Images of different dates are predicted one by one, and every pixel gets
+a prediction, also under clouds and on water.
+
+`composite()` applies the masking and merging used for the global VSM maps: per image it drops
+pixels that the SCL band marks as nodata, saturated, cloud shadow, cloud, cirrus or snow and
+pixels predicted as snow; the map is the per-pixel median of the remaining images; pixels that
+are water (SCL or predicted) or built-up (predicted) in most images are masked.
 
 ## Versions
 
 | vsm-model | Weights |
 |---|---|
-| 1.0.0 | [HuiZ/vsm](https://huggingface.co/HuiZ/vsm), training run `cg11fpjr` |
+| 1.1.0 | [HuiZ/vsm](https://huggingface.co/HuiZ/vsm), training run `cg11fpjr` |
 
 `vsm_model.load` refuses weights whose config format this version cannot read.
 

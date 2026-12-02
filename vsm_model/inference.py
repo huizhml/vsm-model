@@ -93,7 +93,8 @@ class VSM:
             'rh': float32 (n_images, len(variables), h, w), metres
             'variables': the channel names of 'rh'
             'land_cover': int8 (n_images, h, w), index into config['output']['land_cover_classes']
-        Nothing is masked: clouds, water and nodata pixels get a prediction like any other pixel.
+        Every pixel of every image gets a prediction, also clouds, water and nodata; composite()
+        masks them and merges the images.
         """
         s2 = np.asarray(s2)
         if s2.ndim == 3:
@@ -128,6 +129,43 @@ class VSM:
                     land_cover[i:i + images_per_forward, y0:y1, x0:x1] = (
                         out[:, self.n_rh_channels:].argmax(dim=1).cpu().numpy())
         return {'rh': rh, 'variables': variables, 'land_cover': land_cover}
+
+    def composite(self, rh, land_cover, scl) -> np.ndarray:
+        """Mask the per-image predictions and merge them into one map, as for the global VSM maps.
+
+        rh, land_cover: 'rh' (n_images, n_variables, h, w) and 'land_cover' (n_images, h, w)
+            as returned by predict().
+        scl: (n_images, h, w) Sentinel-2 scene classification (SCL) of the same images at 10 m.
+
+        Per image, pixels are dropped where SCL is nodata, saturated, cloud shadow, cloud
+        (medium / high probability), cirrus or snow, or where the predicted land cover is snow.
+        The result is the per-pixel median of the remaining images (the lower of the two
+        middle values for an even count). Pixels whose most frequent SCL class is water, or
+        whose most frequent predicted land cover is water or built-up, are masked.
+
+        Returns float32 (n_variables, h, w) in metres, NaN where masked. The global maps store
+        round(10 * value) as int16.
+        """
+        m = self.config['masking']
+        rh = torch.from_numpy(np.array(rh, dtype=np.float32))
+        land_cover = torch.from_numpy(np.asarray(land_cover).astype(np.float32))[:, None]
+        scl = torch.from_numpy(np.asarray(scl).astype(np.int64))[:, None]
+        if rh.ndim != 4 or land_cover.shape != scl.shape or scl.shape[0] != rh.shape[0] \
+                or scl.shape[2:] != rh.shape[2:]:
+            raise ValueError(f'expected rh (n, v, h, w), land_cover (n, h, w), scl (n, h, w); got '
+                             f'{tuple(rh.shape)}, {tuple(land_cover.shape[::2])}, {tuple(scl.shape[::2])}')
+        nodata = scl == m['scl_nodata']
+        dropped = torch.isin(scl, torch.tensor(m['scl_exclude'])) | nodata | (land_cover == m['snow_class'])
+        scl = scl.to(torch.float32)
+        scl[nodata] = float('nan')
+        land_cover[nodata] = float('nan')
+        most_frequent_scl = torch.mode(scl, dim=0).values
+        most_frequent_class = torch.mode(land_cover, dim=0).values
+        masked = ((most_frequent_scl == m['scl_water']) | (most_frequent_class == m['water_class'])
+                  | (most_frequent_class == m['built_up_class']))
+        rh = torch.where(dropped, torch.nan, rh)
+        median = torch.nanmedian(rh, dim=0).values
+        return torch.where(masked, torch.nan, median).numpy()
 
 
 def load(source: str, device: Union[str, torch.device] = 'cpu', revision: Optional[str] = None) -> VSM:
