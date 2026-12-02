@@ -45,6 +45,8 @@ pixels that the SCL band marks as nodata, saturated, cloud shadow, cloud, cirrus
 pixels predicted as snow; the map is the per-pixel median of the remaining images; pixels that
 are water (SCL or predicted) or built-up (predicted) in most images are masked.
 
+[Tutorial notebook](notebooks/tutorial.ipynb) is a worked example from Sentinel-2 download to a canopy height map.
+
 ## Versions
 
 | vsm-model | Weights |
