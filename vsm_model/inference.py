@@ -68,10 +68,7 @@ class VSM:
         to_lonlat = Transformer.from_crs(crs, 'EPSG:4326', always_xy=True)
         lon, _ = to_lonlat.transform(x, y[row_of_col], radians=True)
         _, lat = to_lonlat.transform(x[col_of_row], y, radians=True)
-        if inp['latitude_unit'] == 'degrees':
-            lat = np.rad2deg(lat)
-        elif inp['latitude_unit'] != 'radians':
-            raise ValueError(f"latitude_unit must be 'degrees' or 'radians', got {inp['latitude_unit']!r}")
+        lat = np.rad2deg(lat)   # latitude in degrees, longitude as sin / cos
         lon, lat = np.meshgrid(lon, lat)
         return np.stack([
             (lat - inp['lat_mean']) / inp['lat_std'],
