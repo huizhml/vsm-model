@@ -46,6 +46,7 @@ pixels predicted as snow; the map is the per-pixel median of the remaining image
 are water (SCL or predicted) or built-up (predicted) in most images are masked.
 
 [Tutorial notebook](notebooks/tutorial.ipynb) is a worked example from Sentinel-2 download to a canopy height map.
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/huizhml/vsm-model/blob/main/notebooks/tutorial.ipynb)
 
 ## Versions
 
