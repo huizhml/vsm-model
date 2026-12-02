@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vsm-model"
+description = "Inference code for the VSM (vertical vegetation structure model) weights"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.9"
+dependencies = ["torch", "numpy", "safetensors", "pyproj", "huggingface_hub"]
+dynamic = ["version"]
+
+[project.urls]
+Repository = "https://github.com/huizhml/vsm-model"
+Weights = "https://huggingface.co/HuiZ/vsm"
+Paper = "https://doi.org/10.31223/X5M22F"
+
+[tool.setuptools]
+packages = ["vsm_model"]
+
+[tool.setuptools.dynamic]
+version = { attr = "vsm_model.__version__" }
